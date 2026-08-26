@@ -1,0 +1,210 @@
+version: '3.8'
+
+services:
+  # ============================================================================
+  # PostgreSQL — Source of truth for all persistent state
+  # ============================================================================
+  postgres:
+    image: postgres:16-alpine
+    container_name: scheduler-postgres
+    environment:
+      POSTGRES_USER: scheduler
+      POSTGRES_PASSWORD: scheduler
+      POSTGRES_DB: scheduler
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U scheduler -d scheduler"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - scheduler-net
+
+  # ============================================================================
+  # Redis — Queue ordering, distributed locks, hot caches
+  # ============================================================================
+  redis:
+    image: redis:7-alpine
+    container_name: scheduler-redis
+    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - scheduler-net
+
+  # ============================================================================
+  # API Gateway — REST interface for job management
+  # ============================================================================
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: api
+    container_name: scheduler-api
+    ports:
+      - "8080:8080"
+      - "9091:9091"
+    environment:
+      HTTP_PORT: 8080
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: scheduler
+      POSTGRES_PASSWORD: scheduler
+      POSTGRES_DB: scheduler
+      REDIS_ADDR: redis:6379
+      LOG_LEVEL: info
+      LOG_FORMAT: json
+      METRICS_PORT: 9091
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - scheduler-net
+
+  # ============================================================================
+  # Scheduler — Job scheduling, leader election, lease management
+  # ============================================================================
+  scheduler:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: scheduler
+    container_name: scheduler-master
+    environment:
+      SCHEDULER_ID: scheduler-1
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: scheduler
+      POSTGRES_PASSWORD: scheduler
+      POSTGRES_DB: scheduler
+      REDIS_ADDR: redis:6379
+      SCHEDULER_POLL_INTERVAL: 200ms
+      SCHEDULER_LEASE_DURATION: 15s
+      SCHEDULER_HEARTBEAT_TIMEOUT: 30s
+      SCHEDULER_BATCH_SIZE: 50
+      LOG_LEVEL: info
+      LOG_FORMAT: json
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - scheduler-net
+
+  # ============================================================================
+  # Worker 1 — Processes tasks
+  # ============================================================================
+  worker-1:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: worker
+    container_name: scheduler-worker-1
+    environment:
+      WORKER_ID: worker-1
+      WORKER_CONCURRENCY: 10
+      WORKER_HEARTBEAT_INTERVAL: 5s
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: scheduler
+      POSTGRES_PASSWORD: scheduler
+      POSTGRES_DB: scheduler
+      REDIS_ADDR: redis:6379
+      LOG_LEVEL: info
+      LOG_FORMAT: json
+      METRICS_PORT: 9092
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - scheduler-net
+
+  # ============================================================================
+  # Worker 2 — Horizontal scaling demo
+  # ============================================================================
+  worker-2:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: worker
+    container_name: scheduler-worker-2
+    environment:
+      WORKER_ID: worker-2
+      WORKER_CONCURRENCY: 10
+      WORKER_HEARTBEAT_INTERVAL: 5s
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: scheduler
+      POSTGRES_PASSWORD: scheduler
+      POSTGRES_DB: scheduler
+      REDIS_ADDR: redis:6379
+      LOG_LEVEL: info
+      LOG_FORMAT: json
+      METRICS_PORT: 9093
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - scheduler-net
+
+  # ============================================================================
+  # Prometheus — Metrics collection
+  # ============================================================================
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    container_name: scheduler-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./deployments/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    networks:
+      - scheduler-net
+
+  # ============================================================================
+  # Grafana — Dashboards and visualization
+  # ============================================================================
+  grafana:
+    image: grafana/grafana:11.1.0
+    container_name: scheduler-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - ./deployments/grafana/provisioning:/etc/grafana/provisioning
+      - ./deployments/grafana/dashboards:/var/lib/grafana/dashboards
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    networks:
+      - scheduler-net
+
+volumes:
+  postgres_data:
+  redis_data:
+  prometheus_data:
+  grafana_data:
+
+networks:
+  scheduler-net:
+    driver: bridge

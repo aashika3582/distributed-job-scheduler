@@ -1,0 +1,139 @@
+syntax = "proto3";
+
+package taskqueue.v1;
+
+option go_package = "github.com/distributed-scheduler/scheduler/proto/taskqueue/v1;taskqueuev1";
+
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/empty.proto";
+
+// ============================================================================
+// Worker Service
+// Scheduler pushes work to workers via these RPCs.
+// ============================================================================
+
+service WorkerService {
+    // Worker registration. Worker calls this on startup.
+    rpc Register(RegisterRequest) returns (RegisterResponse);
+
+    // Worker sends periodic heartbeats. Scheduler ACKs with pending work.
+    rpc Heartbeat(HeartbeatRequest) returns (HeartbeatResponse);
+
+    // Scheduler pushes a job assignment to a worker.
+    rpc AssignJob(AssignJobRequest) returns (AssignJobResponse);
+
+    // Worker reports job completion.
+    rpc CompleteJob(CompleteJobRequest) returns (google.protobuf.Empty);
+
+    // Worker reports job failure.
+    rpc FailJob(FailJobRequest) returns (google.protobuf.Empty);
+
+    // Scheduler cancels a running job on the worker.
+    rpc CancelJob(CancelJobRequest) returns (google.protobuf.Empty);
+
+    // Health check for load balancers and probes.
+    rpc HealthCheck(google.protobuf.Empty) returns (HealthCheckResponse);
+}
+
+// ============================================================================
+// Messages: Registration
+// ============================================================================
+
+message RegisterRequest {
+    string worker_id = 1;
+    string host = 2;
+    int32 port = 3;
+    int32 capacity = 4;
+    repeated string supported_queues = 5;
+    map<string, string> metadata = 6;
+}
+
+message RegisterResponse {
+    bool accepted = 1;
+    string message = 2;
+    int64 heartbeat_interval_ms = 3;
+}
+
+// ============================================================================
+// Messages: Heartbeat
+// ============================================================================
+
+message HeartbeatRequest {
+    string worker_id = 1;
+    int32 current_load = 2;
+    repeated string active_job_ids = 3;
+    map<string, string> metrics = 4;
+}
+
+message HeartbeatResponse {
+    bool acknowledged = 1;
+    repeated string cancelled_job_ids = 2;
+    int64 next_heartbeat_interval_ms = 3;
+}
+
+// ============================================================================
+// Messages: Job Assignment
+// ============================================================================
+
+message AssignJobRequest {
+    string job_id = 1;
+    string queue = 2;
+    int32 priority = 3;
+    google.protobuf.Struct payload = 4;
+    int64 max_runtime_ms = 5;
+    int64 lease_duration_ms = 6;
+    int32 attempt = 7;
+    google.protobuf.Timestamp scheduled_at = 8;
+    map<string, string> headers = 9;
+}
+
+message AssignJobResponse {
+    bool accepted = 1;
+    string message = 2;
+}
+
+// ============================================================================
+// Messages: Job Completion
+// ============================================================================
+
+message CompleteJobRequest {
+    string job_id = 1;
+    string worker_id = 2;
+    google.protobuf.Struct result = 3;
+    int64 duration_ms = 4;
+    map<string, string> metadata = 5;
+}
+
+// ============================================================================
+// Messages: Job Failure
+// ============================================================================
+
+message FailJobRequest {
+    string job_id = 1;
+    string worker_id = 2;
+    string error_message = 3;
+    string error_stack = 4;
+    bool retryable = 5;
+    int64 duration_ms = 6;
+}
+
+// ============================================================================
+// Messages: Job Cancellation
+// ============================================================================
+
+message CancelJobRequest {
+    string job_id = 1;
+    string reason = 2;
+}
+
+// ============================================================================
+// Messages: Health Check
+// ============================================================================
+
+message HealthCheckResponse {
+    bool healthy = 1;
+    string status = 2;
+    int32 active_jobs = 3;
+    int32 available_capacity = 4;
+}

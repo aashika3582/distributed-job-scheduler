@@ -1,0 +1,162 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "title": "Tasks Submitted",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "expr": "rate(scheduler_tasks_submitted_total[5m])",
+          "legendFormat": "submitted/sec"
+        }
+      ]
+    },
+    {
+      "title": "Tasks Completed",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "targets": [
+        {
+          "expr": "rate(scheduler_tasks_completed_total[5m])",
+          "legendFormat": "completed/sec"
+        }
+      ]
+    },
+    {
+      "title": "Tasks Failed",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "expr": "rate(scheduler_tasks_failed_total[5m])",
+          "legendFormat": "failed/sec"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "title": "DLQ Size",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "targets": [
+        {
+          "expr": "scheduler_dlq_size",
+          "legendFormat": "DLQ jobs"
+        }
+      ]
+    },
+    {
+      "title": "Task Execution Duration (p95)",
+      "type": "graph",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, rate(scheduler_tasks_execution_duration_seconds_bucket[5m]))",
+          "legendFormat": "p95 {{queue}}"
+        },
+        {
+          "expr": "histogram_quantile(0.50, rate(scheduler_tasks_execution_duration_seconds_bucket[5m]))",
+          "legendFormat": "p50 {{queue}}"
+        }
+      ]
+    },
+    {
+      "title": "Task Wait Time (p95)",
+      "type": "graph",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, rate(scheduler_tasks_wait_time_seconds_bucket[5m]))",
+          "legendFormat": "p95 {{queue}}"
+        }
+      ]
+    },
+    {
+      "title": "Queue Depth",
+      "type": "graph",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+      "targets": [
+        {
+          "expr": "scheduler_queue_depth",
+          "legendFormat": "{{queue}}"
+        }
+      ]
+    },
+    {
+      "title": "Worker Utilization",
+      "type": "graph",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+      "targets": [
+        {
+          "expr": "scheduler_worker_utilization_ratio",
+          "legendFormat": "{{worker_id}}"
+        }
+      ]
+    },
+    {
+      "title": "Scheduler Leader Status",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 20 },
+      "targets": [
+        {
+          "expr": "scheduler_is_leader",
+          "legendFormat": "is_leader"
+        }
+      ]
+    },
+    {
+      "title": "Worker Failures",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 20 },
+      "targets": [
+        {
+          "expr": "rate(scheduler_worker_failures_total[5m])",
+          "legendFormat": "failures/sec"
+        }
+      ]
+    },
+    {
+      "title": "Tasks Retried",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 20 },
+      "targets": [
+        {
+          "expr": "rate(scheduler_tasks_retried_total[5m])",
+          "legendFormat": "retried/sec"
+        }
+      ]
+    },
+    {
+      "title": "Scheduler Failovers",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 20 },
+      "targets": [
+        {
+          "expr": "rate(scheduler_failovers_total[5m])",
+          "legendFormat": "failovers/sec"
+        }
+      ]
+    }
+  ],
+  "schemaVersion": 39,
+  "tags": ["scheduler", "distributed"],
+  "templating": { "list": [] },
+  "time": { "from": "now-1h", "to": "now" },
+  "title": "Distributed Task Scheduler",
+  "uid": "scheduler-dashboard"
+}

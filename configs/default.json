@@ -1,0 +1,57 @@
+{
+  "server": {
+    "http_port": 8080,
+    "grpc_port": 9090,
+    "host": "0.0.0.0",
+    "http_timeout": "30s"
+  },
+  "postgres": {
+    "host": "localhost",
+    "port": 5432,
+    "user": "scheduler",
+    "password": "scheduler",
+    "dbname": "scheduler",
+    "sslmode": "disable",
+    "max_open_conns": 25,
+    "max_idle_conns": 5,
+    "conn_max_lifetime": "5m"
+  },
+  "redis": {
+    "addr": "localhost:6379",
+    "password": "",
+    "db": 0,
+    "max_retries": 3,
+    "pool_size": 20,
+    "read_timeout": "3s",
+    "write_timeout": "3s"
+  },
+  "scheduler": {
+    "id": "scheduler-1",
+    "poll_interval": "200ms",
+    "lease_duration": "15s",
+    "lease_renew_interval": "5s",
+    "heartbeat_timeout": "30s",
+    "task_reclaim_interval": "10s",
+    "delayed_poll_interval": "1s",
+    "max_concurrent_jobs": 1000,
+    "batch_size": 50
+  },
+  "worker": {
+    "heartbeat_interval": "5s",
+    "concurrency": 10,
+    "poll_timeout": "5s",
+    "shutdown_timeout": "30s",
+    "max_retries": 3
+  },
+  "security": {
+    "auth_enabled": false,
+    "rate_limit_rps": 1000,
+    "payload_max_bytes": 1048576
+  },
+  "observability": {
+    "metrics_port": 9091,
+    "tracing_enabled": false,
+    "log_level": "info",
+    "log_format": "json"
+  }
+}
